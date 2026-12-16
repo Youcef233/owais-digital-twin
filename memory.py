@@ -3,7 +3,7 @@ import math
 import sqlite3
 from typing import List, Tuple
 import requests
-from config import DB_FILE, OLLAMA_EMBED_URL, EMBED_MODEL
+from config import DB_FILE, PROVIDER, OLLAMA_EMBED_URL, EMBED_MODEL
 
 
 def init_db() -> None:
@@ -30,11 +30,13 @@ def init_db() -> None:
 
 
 def _get_embedding(text: str) -> List[float]:
+    if PROVIDER != "ollama":
+        return []
     try:
         resp = requests.post(
             OLLAMA_EMBED_URL,
             json={"model": EMBED_MODEL, "prompt": text},
-            timeout=20,
+            timeout=15,
         )
         if resp.status_code == 200:
             return resp.json().get("embedding", [])
@@ -63,8 +65,8 @@ def save_memory(fact: str) -> str:
     )
     conn.commit()
     conn.close()
-    mode = "دلالياً" if emb else "نصياً"
-    return f"تم حفظ المعلومة {mode} في الذاكرة: {fact}"
+    mode = "دلالياً" if emb else "في قاعدة البيانات"
+    return f"تم حفظ المعلومة {mode}: {fact}"
 
 
 def search_memory(query: str, top_k: int = 5) -> str:
@@ -88,10 +90,18 @@ def search_memory(query: str, top_k: int = 5) -> str:
             if best:
                 return "أقرب الذكريات ذات الصلة:\n" + "\n".join(best)
 
-    # Fallback keyword/recent search if embeddings unavailable
-    matches = [f"- {fact}" for fact, _ in rows if query.lower() in fact.lower()]
-    if matches:
-        return "نتائج الذاكرة:\n" + "\n".join(matches[:top_k])
+    # Smart word-overlap fallback for cloud mode (Groq) without local embeddings
+    q_words = set(query.lower().split())
+    scored_kw = []
+    for fact, _ in rows:
+        f_words = set(fact.lower().split())
+        overlap = len(q_words & f_words)
+        if overlap > 0:
+            scored_kw.append((overlap, fact))
+    if scored_kw:
+        scored_kw.sort(key=lambda x: x[0], reverse=True)
+        return "أقرب الذكريات:\n" + "\n".join(f"- {f}" for _, f in scored_kw[:top_k])
+
     recent = [f"- {fact}" for fact, _ in rows[-top_k:]]
     return "أحدث الذكريات:\n" + "\n".join(recent)
 

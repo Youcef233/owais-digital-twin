@@ -1,8 +1,17 @@
 import os
 
+# اختر "groq" للتشغيل السحابي المجاني السريع (مناسب للهاتف والأجهزة الضعيفة)
+# أو "ollama" للتشغيل المحلي الكامل
+PROVIDER = os.getenv("TWIN_PROVIDER", "groq").lower()
+
+# إعدادات Groq المجانية (https://console.groq.com)
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+
+# إعدادات Ollama المحلية
 OLLAMA_CHAT_URL = os.getenv("OLLAMA_CHAT_URL", "http://localhost:11434/api/chat")
 OLLAMA_EMBED_URL = os.getenv("OLLAMA_EMBED_URL", "http://localhost:11434/api/embeddings")
-
 CHAT_MODEL = os.getenv("TWIN_MODEL", "qwen2.5:7b")
 EMBED_MODEL = os.getenv("TWIN_EMBED_MODEL", "nomic-embed-text")
 
